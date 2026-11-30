@@ -79,10 +79,38 @@ def tts(text, voice, path, rate="+0%", pitch="+0Hz"):
     raise RuntimeError(f"edge-tts failed after retries: {last}")
 
 
+VOICE_FX = ("highpass=f=70,"
+            "equalizer=f=180:t=q:w=1:g=2.5,equalizer=f=3200:t=q:w=1.2:g=1.8,"
+            "acompressor=threshold=-21dB:ratio=3:attack=8:release=120:makeup=3,"
+            "aecho=0.85:0.9:38|71:0.16|0.08,"
+            "loudnorm=I=-16:TP=-1.5:LRA=7")
+
+
+def polish(src, dst):
+    """Make raw TTS sound less flat: warm EQ, gentle compression, tiny room."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-af", VOICE_FX, "-ar", str(SR), "-ac", "1", dst], check=True)
+    return dst
+
+
 def load_audio(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def mouth_envelope(clip, fps, offset=0.1):
+    """Per-video-frame mouth openness 0..1 from speech loudness (lip sync)."""
+    hop = SR // fps
+    n = len(clip) // hop
+    if n == 0:
+        return np.zeros(1), offset
+    rms = np.sqrt(np.mean(clip[: n * hop].reshape(n, hop) ** 2, axis=1))
+    ref = np.percentile(rms, 92) + 1e-9
+    env = np.clip(rms / ref, 0, 1) ** 0.8
+    env[env < 0.12] = 0
+    sm = env.copy()  # light smoothing so the mouth does not flicker
+    sm[1:] = 0.6 * env[1:] + 0.4 * env[:-1]
+    return sm, offset
 
 
 def duration(path):
@@ -102,8 +130,6 @@ def music_bed(total, mood="calm"):
               "tense": [(110, 131, 165), (104, 123, 156)] * 2}[mood]
     out = np.zeros(len(t))
     seg = total / len(chords)
-    for i in range(len(t)):
-        pass
     for k, ch in enumerate(chords * int(np.ceil(total / (seg * len(chords))))):
         s, e = int(k * seg * SR), min(len(t), int((k + 1) * seg * SR))
         if s >= len(t): break
