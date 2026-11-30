@@ -68,6 +68,15 @@ Top level: `size`, `fps`, `scene`, `voice`, `voices`, `actors`, `music` (`calm` 
 **Scenes:** office, garden, street, room. **Accessories:** tie, cap, glasses, hair.
 **Sound effects:** pop, whoosh, boing, coin, thud, ding, gasp, sad, fail, tada, laugh, knock.
 
+## Changelog
+
+- **0.2.0**: real lip sync (mouth follows the loudness of each spoken line), polished voice (warm EQ, light compression, small room), per-actor voices and per-beat `rate`/`pitch` in the example, faster long-video audio mixing.
+- **0.1.0**: first release.
+
+## Length and speed
+
+No hard length limit. Rendering runs at roughly real time or a bit faster on a normal CPU (about 0.5 to 1 second of work per second of video at 720x1280), frames are streamed to ffmpeg so memory stays flat, and the audio mix takes about 20 MB of RAM per minute of video. A 10-minute video is fine; split very long stories into chapters and join them with ffmpeg. `--preview` renders at half size and 15 fps for quick checks.
+
 ## Honest limits
 
 - This is a procedural 2D rig, not an AI video model. Motion is clean and readable (walking, posing, expressions, squash, shake, camera moves) but it is not photoreal or hand-painted animation.
