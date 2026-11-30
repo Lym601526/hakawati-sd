@@ -177,8 +177,27 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
 
 
 def draw_character(ctx, x, ground_y, scale, pose, expr="neutral", t=0.0, facing=1,
-                   talking=False, color=(0.05, 0.05, 0.07, 1), accessory=None, fill=(1, 1, 1, 1)):
-    """Draw one stickman with feet near ground_y."""
+                   talking=False, color=(0.05, 0.05, 0.07, 1), accessory=None, fill=(1, 1, 1, 1), look=None):
+    """Draw one stickman with feet near ground_y.
+
+    look (optional) dresses the plain stickman: preset, scale, belly, shoulders, skin, outfit {type: suit|shirt|tshirt|dress|thobe|aline,
+    color, pants, shirt, tie, shorts}, hair {style, color}, mustache, brows, cane, shoes, accessory (string or list).
+    Without look the drawing is exactly the classic stickman."""
+    look = dict(look or {})
+    if look.get("preset"):
+        from .presets import PRESETS
+        base = dict(PRESETS.get(look["preset"], {}))
+        base.update({k: v for k, v in look.items() if k != "preset"})
+        look = base
+    if look:
+        from . import look as _lk
+        _lk.set_look(look)
+        if look.get("skin"): fill = tuple(look["skin"]) + (1,)
+    outfit = look.get("outfit"); belly = float(look.get("belly", 0)); shw = float(look.get("shoulders", 1.0))
+    oc = tuple(outfit.get("color", (.3, .4, .7))) if outfit else None
+    pc = tuple(outfit.get("pants", oc)) if outfit and (outfit.get("pants") or oc) else None
+    otype = outfit.get("type") if outfit else None
+    if look.get("scale"): scale = scale * float(look["scale"])
     # shadow
     ctx.save()
     ctx.translate(x, ground_y)
@@ -199,10 +218,19 @@ def draw_character(ctx, x, ground_y, scale, pose, expr="neutral", t=0.0, facing=
     neck = _pt(hip[0], hip[1], 180 + tl, TORSO)  # up is angle 180 in down-based frame
     sh = _pt(neck[0], neck[1], 180 + tl, -6)
 
-    def limb(root, a, ln1, ln2, w=LW):
+    def limb(root, a, ln1, ln2, w=LW, sleeve=False, trouser=False):
         p1 = _pt(root[0], root[1], a[0], ln1)
         p2 = _pt(p1[0], p1[1], a[1] + a[0], ln2)
         _line(ctx, [root, p1, p2], color, w)
+        if sleeve and outfit and otype in ("suit", "shirt", "tshirt", "dress", "thobe", "aline"):
+            k = float(outfit.get("sleeve_k", 0.9 if otype in ("suit", "shirt", "thobe") else 0.45))
+            sc = tuple(outfit.get("shirt", oc)) if otype == "shirt" else oc
+            mid = (p1[0] + (p2[0] - p1[0]) * k, p1[1] + (p2[1] - p1[1]) * k)
+            _line(ctx, [root, p1, mid], color, w + 11); _line(ctx, [root, p1, mid], sc, w + 3)
+        elif trouser and outfit and pc and otype in ("suit", "shirt", "tshirt"):
+            k = 0.3 if outfit.get("shorts") else 0.9
+            mid = (p1[0] + (p2[0] - p1[0]) * k, p1[1] + (p2[1] - p1[1]) * k)
+            _line(ctx, [root, p1, mid], color, w + 11); _line(ctx, [root, p1, mid], pc, w + 3)
         return p2
 
     if sit:  # stool
@@ -212,16 +240,27 @@ def draw_character(ctx, x, ground_y, scale, pose, expr="neutral", t=0.0, facing=
         for dx in (-38, 38):
             ctx.move_to(dx, hip_y + 12); ctx.line_to(dx, 0); ctx.stroke()
     # back limbs first
-    limb(hip, pose["rl"], THIGH, SHIN)
-    limb(sh, pose["ra"], UARM, FARM)
+    limb(hip, pose["rl"], THIGH, SHIN, trouser=True)
+    limb(sh, pose["ra"], UARM, FARM, sleeve=True)
     _line(ctx, [hip, neck], color, LW + 1)
-    limb(hip, pose["ll"], THIGH, SHIN)
-    limb(sh, pose["la"], UARM, FARM)
+    limb(hip, pose["ll"], THIGH, SHIN, trouser=True)
+    if outfit or belly or look.get('skirt'): _body(ctx, look, outfit, otype, oc, belly, shw, hip, neck, sh, tl, color, fill)
+    wl = limb(sh, pose["la"], UARM, FARM, sleeve=True)
     # feet
     for leg in (pose["ll"], pose["rl"]):
         p1 = _pt(hip[0], hip[1], leg[0], THIGH)
         p2 = _pt(p1[0], p1[1], leg[1] + leg[0], SHIN)
         _line(ctx, [p2, (p2[0] + 16, p2[1] + 2)], color, LW)
+        if look.get("shoes"):
+            shc = tuple(look["shoes"].get("color", (.05, .05, .07))) + (1,)
+            ctx.new_path(); ctx.move_to(p2[0] - 8, p2[1] - 8); ctx.curve_to(p2[0] + 14, p2[1] - 10, p2[0] + 30, p2[1] - 6, p2[0] + 38, p2[1] + 2)
+            ctx.line_to(p2[0] + 38, p2[1] + 8); ctx.line_to(p2[0] - 8, p2[1] + 8); ctx.close_path()
+            ctx.set_source_rgba(*shc); ctx.fill_preserve(); ctx.set_source_rgba(*color); ctx.set_line_width(4); ctx.set_line_join(1); ctx.stroke()
+    if look.get("cane"):
+        ctx.set_line_cap(1); ctx.set_line_join(1)
+        for col_, w_ in ((color, 10), (tuple(look["cane"]) + (1,), 5)):
+            ctx.set_source_rgba(*col_); ctx.set_line_width(w_)
+            ctx.move_to(wl[0] + 8, 8); ctx.line_to(wl[0] + 8, wl[1] - 6); ctx.curve_to(wl[0] + 8, wl[1] - 24, wl[0] - 14, wl[1] - 24, wl[0] - 14, wl[1] - 8); ctx.stroke()
     # head
     hx, hy = _pt(neck[0], neck[1], 180 + tl + pose["head"], HEAD_R + 4)
     ctx.arc(hx, hy, HEAD_R, 0, 7)
@@ -237,9 +276,46 @@ def draw_character(ctx, x, ground_y, scale, pose, expr="neutral", t=0.0, facing=
     ctx.arc(hx - 18, hy + 20, HEAD_R + 6, 0, 7); ctx.arc_negative(hx + 8, hy + 8, HEAD_R + 6, 0, -7); ctx.fill()
     ctx.restore()
     draw_face(ctx, hx, hy, HEAD_R, expr, talking, t, pose["head"] + tl)
-    if accessory:
-        ACCESSORIES.get(accessory, lambda *a: None)(ctx, hx, hy, HEAD_R, sh, hip)
+    if look.get("brows"):
+        ctx.set_source_rgba(0.1, 0.07, 0.05, 1); ctx.set_line_width(7)
+        for sg in (-1, 1):
+            ctx.move_to(hx + sg * HEAD_R * .55, hy - HEAD_R * .5); ctx.line_to(hx + sg * HEAD_R * .15, hy - HEAD_R * .42); ctx.stroke()
+    if look.get("blush"):
+        ctx.set_source_rgba(1, 0.5, 0.45, 0.5)
+        for sg in (-1, 1):
+            ctx.save(); ctx.translate(hx + sg * HEAD_R * 0.58, hy + HEAD_R * 0.3); ctx.scale(1, 0.72); ctx.arc(0, 0, HEAD_R * 0.12, 0, 7); ctx.fill(); ctx.restore()
+    if look.get("hair"):
+        from .look import draw_hair
+        draw_hair(ctx, hx, hy, HEAD_R, look["hair"].get("style", "short"), tuple(look["hair"].get("color", (0.1, 0.07, 0.05))))
+    if look.get("mustache"):
+        ctx.set_source_rgba(0.1, 0.07, 0.05, 1)
+        ctx.move_to(hx - HEAD_R * .5, hy + HEAD_R * .42); ctx.curve_to(hx - HEAD_R * .2, hy + HEAD_R * .2, hx + HEAD_R * .2, hy + HEAD_R * .2, hx + HEAD_R * .5, hy + HEAD_R * .42)
+        ctx.curve_to(hx + HEAD_R * .2, hy + HEAD_R * .38, hx - HEAD_R * .2, hy + HEAD_R * .38, hx - HEAD_R * .5, hy + HEAD_R * .42); ctx.fill()
+    accs = [accessory] if isinstance(accessory, str) else list(accessory or [])
+    la = look.get("accessory"); accs += [la] if isinstance(la, str) else list(la or [])
+    from .look import ACC_EXTRA
+    for ac in accs:
+        if ac in ACCESSORIES: ACCESSORIES[ac](ctx, hx, hy, HEAD_R, sh, hip)
+        elif ac in ACC_EXTRA: ACC_EXTRA[ac](ctx, hx, hy, HEAD_R, sh, hip)
     ctx.restore()
+
+
+def _body(ctx, look, outfit, otype, oc, belly, shw, hip, neck, sh, tl, color, fill):
+    """Minimal additions on the classic body: a round belly and/or a small skirt, drawn in the same thick black line."""
+    pt = lambda p, ang, d: _pt(p[0], p[1], ang, d)
+    ctx.set_line_join(1)
+    if look.get("skirt"):
+        sc = tuple(look["skirt"])
+        top = pt(hip, 180 + tl, 26); hem = pt(hip, 180 + tl, -52)
+        a1 = pt(top, 270 + tl, 12); a2 = pt(top, 90 + tl, 12); b1 = pt(hem, 270 + tl, 50); b2 = pt(hem, 90 + tl, 50)
+        ctx.new_path(); ctx.move_to(*a1); ctx.line_to(*b1); ctx.line_to(*b2); ctx.line_to(*a2); ctx.close_path()
+        ctx.set_source_rgba(*sc, 1); ctx.fill_preserve(); ctx.set_source_rgba(*color); ctx.set_line_width(LW - 1); ctx.stroke()
+    if belly > 0:
+        mid = ((sh[0] + hip[0]) / 2, (sh[1] + hip[1]) / 2)
+        c = pt(mid, 90 + tl, 4 + belly * 14); rx = 24 + belly * 14; ry = 36 + belly * 8
+        ctx.save(); ctx.translate(c[0], c[1] + 14); ctx.scale(rx, ry); ctx.arc(0, 0, 1, 0, 7); ctx.restore()
+        bc = tuple(look.get("belly_color", (1, 1, 1)))
+        ctx.set_source_rgba(*bc, 1); ctx.fill_preserve(); ctx.set_source_rgba(*color); ctx.set_line_width(LW - 1); ctx.stroke()
 
 
 def _tie(ctx, hx, hy, r, sh, hip):
