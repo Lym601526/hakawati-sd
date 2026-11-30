@@ -78,7 +78,7 @@
    ],
    "shake": 0.3,
    "rate": "+8%",
-   "pitch": "-6Hz"
+   "pitch": "-10Hz"
   },
   {
    "say": "اشتغل شهر كمان وبعدين نشوف.",
@@ -94,7 +94,7 @@
     "pop"
    ],
    "rate": "-6%",
-   "pitch": "-8Hz"
+   "pitch": "-12Hz"
   },
   {
    "dur": 2.2,
@@ -163,6 +163,6 @@
  ],
  "voices": {
   "ali": "ar-EG-ShakirNeural",
-  "boss": "ar-SA-HamedNeural"
+  "boss": "ar-EG-ShakirNeural"
  }
 }
