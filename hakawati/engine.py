@@ -86,14 +86,20 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
             v = voices.get(sp, voice)
             key = hashlib.md5((b["say"] + v + b.get("rate", "")).encode()).hexdigest()[:12]
             p = os.path.join(work, f"tts_{key}.mp3")
-            if not os.path.exists(p):
+            if not os.path.exists(p) or os.path.getsize(p) < 500:
                 audio.tts(b["say"], v, p, rate=b.get("rate", "+0%"), pitch=b.get("pitch", "+0Hz"))
+            if story.get("voice_fx", True):
+                pw = p[:-4] + ".polished.wav"
+                if not os.path.exists(pw):
+                    audio.polish(p, pw)
+                p = pw
             clip = audio.load_audio(p)
             dur = max(dur, len(clip) / audio.SR + float(b.get("pad", 0.35)))
         elif b.get("audio"):
             clip = audio.load_audio(os.path.join(base, b["audio"]))
             dur = max(dur, len(clip) / audio.SR + 0.2)
-        tl.append(dict(b=b, t0=t0, t1=t0 + dur, clip=clip))
+        env = audio.mouth_envelope(clip, FPS)[0] if (clip is not None and b.get('say')) else None
+        tl.append(dict(b=b, t0=t0, t1=t0 + dur, clip=clip, env=env))
         t0 += dur
     total = t0 + float(story.get("tail", 0.5))
 
@@ -188,6 +194,11 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
             # squash on pose change
             sq = 1 + 0.07 * math.exp(-lt * 7) * math.sin(lt * 26) if lt < 0.8 else 1
             talking = bool(b.get("say")) and (b.get("who") == name) and lt < (e["t1"] - e["t0"] - 0.3)
+            if talking and e.get("env") is not None:
+                fi = int((lt - 0.1) * FPS)
+                talking = float(e["env"][fi]) if 0 <= fi < len(e["env"]) else 0.0
+            elif talking and no_tts:
+                talking = True
             jy = 0
             if s1["pose"] in ("laugh", "cheer") : jy = -abs(math.sin(t * 9)) * 14 * S
             ctx.save()
