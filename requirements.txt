@@ -1,0 +1,4 @@
+pycairo
+pillow
+numpy
+edge-tts
