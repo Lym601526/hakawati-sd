@@ -1,0 +1,11 @@
+{"title":"minibus","size":[1280,720],"scene":"street",
+"props":{"bus":{"type":"minibus","x":1.5,"face":-1},"puddle":{"type":"puddle","x":0.3},"bag":{"type":"bag","x":0.2,"hidden":true,"front":true},"inside":{"type":"minibus_inside","x":0.5,"hidden":true,"scale":0.9}},
+"actors":{"d":{"x":0.12,"look":{"preset":"minibus_driver"}},"k":{"x":0.08,"look":{"preset":"kid"},"hidden":true}},
+"beats":[
+{"dur":0.6,"cast":["d"]},
+{"dur":2.4,"move":2.2,"props":{"bus":{"x":0.62}}},
+{"dur":1.8,"say":"وصلنا","who":"d","actors":{"d":{"pose":"talk","expr":"laugh","x":0.3}},"props":{"bus":{"bounce":true},"puddle":{"splash":true,"splash_at":0.3}}},
+{"dur":1.6,"actors":{"d":{"expr":"angry"}},"props":{"bag":{"show":true}}},
+{"dur":0.5,"scene":"room","cast":["d","k"],"props":{"bus":{"show":false},"puddle":{"show":false},"bag":{"show":false},"inside":{"show":true,"moving":true}},"actors":{"d":{"x":0.62},"k":{"x":0.3}}},
+{"dur":2.5,"say":"اقعد يا ولد","who":"d","actors":{"d":{"pose":"talk","expr":"happy"}}}
+]}
