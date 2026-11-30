@@ -105,3 +105,9 @@ No hard length limit. Rendering runs at roughly real time or a bit faster on a n
 - New effect: add a branch in `hakawati/fx.py`.
 
 MIT licensed. Contributions welcome.
+
+## Windows
+
+تشغيل على ويندوز: فك الضغط ثم دبل كليك على `windows\START_HAKAWATI.bat`. الشرح الكامل بالعربي في [README_WINDOWS_AR.md](README_WINDOWS_AR.md). (متجرّب على لينكس فقط، مش على ويندوز حقيقي.)
+
+Windows: extract the project and double-click `windows\START_HAKAWATI.bat`. Full Arabic guide: [README_WINDOWS_AR.md](README_WINDOWS_AR.md). Tested on Linux only.
