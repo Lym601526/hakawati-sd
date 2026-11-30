@@ -31,12 +31,12 @@ def draw_fx(ctx, kind, tl, W, H, anchor):
             ctx.move_to(x, y); ctx.line_to(x - 10, y + 40); ctx.stroke()
         ctx.set_source_rgba(.15, .2, .3, .22); ctx.rectangle(0, 0, W, H); ctx.fill()
     elif kind == "exclaim":
-        s = min(1, tl * 6) * (1 + 0.1 * math.sin(tl * 20))
+        s = max(0.02, min(1, tl * 6)) * (1 + 0.1 * math.sin(tl * 20))
         ctx.save(); ctx.translate(ax + 70, ay - 120); ctx.scale(s, s)
         ctx.set_source_rgba(1, .85, 0, 1); ctx.rectangle(-9, -50, 18, 55); ctx.fill(); ctx.arc(0, 22, 11, 0, 7); ctx.fill()
         ctx.restore()
     elif kind == "question":
-        s = min(1, tl * 6)
+        s = max(0.02, min(1, tl * 6))
         ctx.save(); ctx.translate(ax + 70, ay - 100); ctx.scale(s, s)
         ctx.set_source_rgba(.2, .5, 1, 1); ctx.set_line_width(14); ctx.set_line_cap(1)
         ctx.arc(0, -20, 24, math.pi, 2.4 * math.pi); ctx.line_to(0, 22); ctx.stroke()
