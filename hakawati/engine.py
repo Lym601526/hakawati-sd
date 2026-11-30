@@ -152,13 +152,38 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
 
     def state_at(i):
         """cumulative actor states at start of beat i."""
-        st = {k: dict(pose="stand", expr="neutral", x=v.get("x", .5), face=v.get("face", 1)) for k, v in actors_def.items()}
+        st = {k: dict(pose="stand", expr="neutral", x=v.get("x", .5), face=v.get("face", 1), on=not v.get("hidden", False)) for k, v in actors_def.items()}
         for j in range(i + 1):
+            mode = story.get("auto_idle", "hold")      # "hold": keep pose/expression until the next beat sets it (default)
+            if j > 0:                                    # "ease": relax slowly after the line; "snap": old behaviour (back to idle at once)
+                pb = tl[j - 1]["b"]
+                for k, v in actors_def.items():
+                    if st[k].pop("relax", None) is not None:
+                        st[k]["pose"] = "stand"; st[k]["expr"] = "neutral"
+                    if not (v.get("look") or {}).get("preset") or pb.get("who") != k or tl[j]["b"].get("who") == k: continue
+                    ex = tl[j]["b"].get("actors", {}).get(k, {})
+                    if "pose" in ex or "expr" in ex: continue
+                    rl = pb.get("relax", story.get("relax", 1.8) if mode == "ease" else None)
+                    if mode in ("snap", True) and st[k]["pose"] in ("talk", "point"): st[k]["pose"] = "stand"
+                    elif rl not in (None, False): st[k]["relax"] = float(rl)
+            if "cast" in tl[j]["b"]:      # per-scene cast: only these characters are on screen in this beat
+                for k in st: st[k]["on"] = k in tl[j]["b"]["cast"]
             for k, v in tl[j]["b"].get("actors", {}).items():
-                st.setdefault(k, dict(pose="stand", expr="neutral", x=.5, face=1)).update(v)
+                a = st.setdefault(k, dict(pose="stand", expr="neutral", x=.5, face=1, on=True)); a.update(v)
+                if "show" in v: a["on"] = bool(v["show"])
+                elif "cast" in tl[j]["b"] and k in tl[j]["b"]["cast"]: a["on"] = True
         return st
 
     states = [state_at(i) for i in range(len(tl))]
+    props_def = story.get("props", {})
+    def pstate_at(i):
+        ps = {k: dict(v, on=not v.get("hidden", False)) for k, v in props_def.items()}
+        for j in range(i + 1):
+            for k, v in tl[j]["b"].get("props", {}).items():
+                a = ps.setdefault(k, dict(type="bag", x=.5, on=True)); a.update(v)
+                if "show" in v: a["on"] = bool(v["show"])
+        return ps
+    pstates = [pstate_at(i) for i in range(len(tl))]
     cams = []
     cam = dict(zoom=1.0, x=.5, y=.5)
     for e in tl:
@@ -196,12 +221,36 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
         bgname = b.get("scene") or story.get("scene", "office")
         ctx.set_source_surface(bg_surface(bgname), 0, 0); ctx.paint()
         anchor = (W * .5, H * .4)
+        def draw_props(front):
+            from . import props as _pr
+            pcur = pstates[idx]; pprev = pstates[idx - 1] if idx > 0 else pstates[0]
+            for pn, ps_ in pcur.items():
+                if bool(ps_.get("front")) != front or not ps_.get("on", True): continue
+                p0_ = pprev.get(pn, ps_)
+                px0 = (p0_["x"] if p0_.get("on", True) else ps_["x"]) * W; px1 = ps_["x"] * W
+                pmoving = abs(px1 - px0) > 4 and k < 1
+                bp = b.get("props", {}).get(pn, {})
+                ps_ = dict(ps_, _splash=(lt - float(bp.get("splash_at", 0.0))) if bp.get("splash") else None)
+                if ps_.get("moving"): pmoving = True
+                _pr.draw_prop(ctx, ps_, rig.lerp(px0, px1, k), ground, cscale * 1.0, t, pmoving)
+        draw_props(False)
         # draw actors sorted by ground order
         for name in sorted(cur.keys(), key=lambda a: cur[a].get("z", 0)):
             s1 = cur[name]; s0 = prev.get(name, s1)
             p0 = rig.POSES.get(s0["pose"], rig.POSES["stand"]); p1 = rig.POSES.get(s1["pose"], rig.POSES["stand"])
             pose = rig.blend_pose(p0, p1, k)
+            tint0 = actors_def.get(name, {})
+            expr_now = s1["expr"]
+            if s1.get("relax") is not None and k >= 1:      # slow relax back to idle after the line
+                u = min(1.0, max(0.0, (lt - float(s1["relax"])) / 0.8))
+                if u > 0:
+                    pose = rig.blend_pose(pose, rig.POSES["stand"], ease(u))
+                    if u > 0.5: expr_now = "neutral"
+            on0, on1 = s0.get("on", True), s1.get("on", True)
+            if not on0 and not on1: continue
+            alpha = rig.lerp(1.0 if on0 else 0.0, 1.0 if on1 else 0.0, k)
             x0, x1 = s0["x"] * W, s1["x"] * W
+            if not on0: x0 = s1.get("x_from", s1["x"]) * W      # entering: optional walk-in from "x_from"
             x = rig.lerp(x0, x1, k)
             moving = abs(x1 - x0) > 4 and k < 1
             facing = s1.get("face", 1)
@@ -223,17 +272,20 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
                 talking = True
             jy = 0
             if s1["pose"] in ("laugh", "cheer") : jy = -abs(math.sin(t * 9)) * 14 * S
+            if alpha < 1: ctx.push_group()
             ctx.save()
             ctx.translate(x, ground + jy + (s1.get("dy", 0)) * S)
             ctx.scale(1, sq)
             ctx.translate(-x, -ground)
             tint = actors_def.get(name, {})
-            rig.draw_character(ctx, x, ground, cscale * float(tint.get("scale", 1)), pose, expr=s1["expr"], t=t,
-                               facing=facing, talking=talking, accessory=tint.get("accessory"),
+            rig.draw_character(ctx, x, ground, cscale * float(tint.get("scale", 1)), pose, expr=expr_now, t=t,
+                               facing=facing, talking=talking, accessory=tint.get("accessory"), look=tint.get("look"),
                                color=tuple(tint.get("color", (.05, .05, .07, 1))))
             ctx.restore()
+            if alpha < 1: ctx.pop_group_to_source(); ctx.paint_with_alpha(max(0.0, alpha))
             if b.get("who") == name or anchor == (W * .5, H * .4):
                 anchor = (x, ground - 330 * cscale / 1.25 * 1.0)
+        draw_props(True)
         for fxn in ([b["fx"]] if isinstance(b.get("fx"), str) else b.get("fx", [])):
             fx.draw_fx(ctx, fxn, lt, W, H, anchor)
         ctx.restore()
