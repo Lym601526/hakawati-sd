@@ -1,0 +1,85 @@
+{
+ "title": "staging test",
+ "size": [
+  1280,
+  720
+ ],
+ "scene": "office",
+ "actors": {
+  "boss": {
+   "x": 0.7,
+   "face": -1,
+   "look": {
+    "preset": "boss"
+   }
+  },
+  "kid": {
+   "x": 0.3,
+   "look": {
+    "preset": "kid"
+   },
+   "hidden": true
+  },
+  "doctor": {
+   "x": 0.3,
+   "look": {
+    "preset": "doctor"
+   },
+   "hidden": true
+  },
+  "teacher": {
+   "x": 0.7,
+   "face": -1,
+   "look": {
+    "preset": "teacher"
+   },
+   "hidden": true
+  }
+ },
+ "beats": [
+  {
+   "dur": 1.5,
+   "cast": [
+    "boss",
+    "kid"
+   ],
+   "actors": {
+    "kid": {
+     "x_from": -0.1,
+     "x": 0.3
+    }
+   }
+  },
+  {
+   "say": "مرحبا",
+   "who": "boss",
+   "dur": 2,
+   "no_tts": 1,
+   "actors": {
+    "boss": {
+     "pose": "talk"
+    }
+   }
+  },
+  {
+   "dur": 1.5,
+   "scene": "street",
+   "cast": [
+    "doctor",
+    "teacher"
+   ],
+   "actors": {
+    "teacher": {
+     "x_from": 1.1,
+     "x": 0.7
+    }
+   }
+  },
+  {
+   "dur": 1.5,
+   "cast": [
+    "teacher"
+   ]
+  }
+ ]
+}
