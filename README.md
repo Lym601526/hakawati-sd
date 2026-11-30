@@ -80,8 +80,33 @@ Top level: `size`, `fps`, `scene`, `voice`, `voices`, `actors`, `music` (`calm` 
 **Scenes:** office, garden, street, room. **Accessories:** tie, cap, glasses, hair.
 **Sound effects:** pop, whoosh, boing, coin, thud, ding, gasp, sad, fail, tada, laugh, knock.
 
+## Presets and staging (v0.4.0)
+
+11 ready characters: the original plain white-face stickman, unchanged (same body, line, face, poses, expressions), with small additions only (hair, hat, beard, glasses, cane, apron, tie, round belly, skirt): `boss`, `old_man`, `minibus_driver`, `chef`, `kid`, `doctor`, `police`, `shopkeeper`, `hijab_girl`, `elderly_woman`, `teacher`.
+
+```json
+"actors": {"a": {"x": 0.3, "look": {"preset": "boss"}}}
+```
+
+Add other `look` keys next to `preset` to override: `belly`, `belly_color`, `skirt`, `scale`, `hair`, `mustache`, `brows`, `blush`, `cane`, `accessory` (a name or a list: tie, cap, glasses, sunglasses, hijab, beard, chef, police_cap, stethoscope, apron, scarf, ...).
+
+Per-scene cast: put `"cast": ["boss","kid"]` in a beat to show only those actors (others fade out). `"hidden": true` on an actor starts it off screen, `"show": true/false` inside a beat's actor, `"x_from": -0.1` walks in from the side. Preset actors relax to the standing pose after speaking (`"auto_idle": false` to turn off). Example: `examples/staging_demo.json`. Stories without `look` render exactly as before.
+
+Props (simple, thick-line style): `minibus`, `bag`, `burger`, `lift`, `bucket`, `puddle`. Define them once, then move them per beat like actors:
+
+```json
+"props": {"bus": {"type": "minibus", "x": 1.45}},
+"beats": [{"dur": 2.6, "move": 2.4, "props": {"bus": {"x": 0.62, "face": -1}}},
+          {"dur": 2, "props": {"bus": {"bounce": true}}}]
+```
+
+The bus drives in with turning wheels and a bounce, stops, and can shake while idle (`bounce`). Prop keys: `type`, `x`, `face`, `scale`, `dy`, `color`, `show`/`hidden`, `front` (draw in front of actors), `open` (lift doors 0..1), `water` (bucket), `floor` (lift number). Also `minibus_inside` (interior with seats and passing scenery, `"moving": true` scrolls it) and `"splash": true` in a beat splashes a puddle (`"splash_at"` delays it). See `examples/minibus_demo.json`.
+
+Holding poses: after a line, the character keeps its pose and expression until the next beat sets another (default `"auto_idle": "hold"`). `"auto_idle": "ease"` relaxes back to idle about 1.8 s after the line (`"relax": 2.5` in a beat or the story changes the delay, `"relax": false` in a beat keeps it held), `"auto_idle": "snap"` is the old v0.4.0 behaviour (back to idle at once).
+
 ## Changelog
 
+- **0.4.0**: 11 ready character presets, per-scene cast and walk-in staging, preset actors relax after speaking. Classic stickman unchanged.
 - **0.3.0**: graphical interface (bilingual Arabic/English local web UI: `python -m hakawati gui`), natural AI voices through an optional free Gemini key (`GEMINI_API_KEY`, voice `gemini:Charon`), per-line external audio (`"audio": "file.wav"`, the mouth follows your recording), upload a recording per line in the UI.
 - **0.2.2**: clearer voice. Removed the echo and low-mid boost that muddied speech, music and effects now duck under the voice, no soft clipping (peak-safe limiter instead), true stereo output (both ears), AAC 192k.
 - **0.2.1**: all example voices are Egyptian Arabic (the cleanest Edge voices; the boss uses a lower pitch, the second voice is `ar-EG-SalmaNeural`), Arabic captions reviewed.
