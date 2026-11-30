@@ -1,0 +1,247 @@
+"""Procedural stickman rig drawn with pycairo.
+
+Angles are in degrees, measured from "hanging straight down", positive swings
+toward the character's facing side (right when facing right).
+"""
+import math
+
+HEAD_R = 54
+TORSO = 120
+UARM, FARM = 58, 54
+THIGH, SHIN = 66, 64
+LW = 8
+
+POSES = {
+    #            torso  head  Larm(u,f)   Rarm(u,f)    Lleg(u,f)   Rleg(u,f)
+    "stand":   dict(torso=0, head=0, la=(8, 6), ra=(-8, -6), ll=(4, 0), rl=(-4, 0)),
+    "talk":    dict(torso=0, head=0, la=(10, 40), ra=(-30, -80), ll=(4, 0), rl=(-4, 0)),
+    "point":   dict(torso=4, head=4, la=(8, 6), ra=(-95, -95), ll=(4, 0), rl=(-4, 0)),
+    "shock":   dict(torso=-8, head=-6, la=(-150, -160), ra=(150, 160), ll=(14, 0), rl=(-14, 0)),
+    "cheer":   dict(torso=0, head=0, la=(-165, -170), ra=(165, 170), ll=(10, 0), rl=(-10, 0)),
+    "sad":     dict(torso=12, head=22, la=(2, 8), ra=(-2, -8), ll=(2, 0), rl=(-2, 0)),
+    "cry":     dict(torso=14, head=24, la=(-60, -150), ra=(60, 150), ll=(2, 0), rl=(-2, 0)),
+    "angry":   dict(torso=6, head=6, la=(40, 120), ra=(-40, -120), ll=(10, 0), rl=(-10, 0)),
+    "laugh":   dict(torso=-12, head=-14, la=(30, 70), ra=(-20, -60), ll=(8, 0), rl=(-8, 0)),
+    "think":   dict(torso=4, head=8, la=(8, 6), ra=(-40, -150), ll=(4, 0), rl=(-4, 0)),
+    "shrug":   dict(torso=0, head=8, la=(30, -40), ra=(-30, 40), ll=(4, 0), rl=(-4, 0)),
+    "sit":     dict(torso=0, head=0, la=(20, 70), ra=(-20, -70), ll=(92, -92), rl=(80, -80), sit=True),
+    "run":     dict(torso=14, head=4, la=(40, 90), ra=(-40, -90), ll=(40, -40), rl=(-40, 10)),
+    "fall":    dict(torso=-70, head=-40, la=(120, 100), ra=(-120, -100), ll=(50, 30), rl=(-50, 10)),
+}
+
+EXPRS = ["neutral", "happy", "laugh", "sad", "cry", "shock", "angry", "sweat", "smug", "think", "sleepy"]
+
+
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+
+def blend_pose(p, q, k):
+    out = {}
+    for key in ("torso", "head"):
+        out[key] = lerp(p[key], q[key], k)
+    for key in ("la", "ra", "ll", "rl"):
+        out[key] = (lerp(p[key][0], q[key][0], k), lerp(p[key][1], q[key][1], k))
+    out["sit"] = q.get("sit", False) if k > 0.5 else p.get("sit", False)
+    return out
+
+
+def _pt(x, y, ang, ln):
+    a = math.radians(ang)
+    return x + math.sin(a) * ln, y + math.cos(a) * ln
+
+
+def _line(ctx, pts, color, w):
+    ctx.set_source_rgba(*color)
+    ctx.set_line_width(w)
+    ctx.set_line_cap(1)
+    ctx.set_line_join(1)
+    ctx.move_to(*pts[0])
+    for p in pts[1:]:
+        ctx.line_to(*p)
+    ctx.stroke()
+
+
+def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(math.radians(tilt))
+    blink = (t % 3.1) > 3.0 and expr not in ("shock", "laugh", "cry")
+    ink = (0.05, 0.05, 0.07, 1)
+    ctx.set_source_rgba(*ink)
+    ctx.set_line_width(5)
+    ctx.set_line_cap(1)
+    ex = r * 0.38
+    ey = -r * 0.1
+
+    def eye(cx, cy, big=False, closed=False, arc=None):
+        if closed or blink:
+            ctx.arc(cx, cy, 10, math.pi * 1.1, math.pi * 1.9) if arc == "up" else (ctx.move_to(cx - 10, cy), ctx.line_to(cx + 10, cy))
+            ctx.stroke()
+        elif big:
+            ctx.set_source_rgba(1, 1, 1, 1)
+            ctx.arc(cx, cy, 15, 0, 7); ctx.fill_preserve()
+            ctx.set_source_rgba(*ink); ctx.set_line_width(3.5); ctx.stroke()
+            ctx.arc(cx, cy, 4, 0, 7); ctx.fill()
+        else:
+            ctx.arc(cx, cy, 7, 0, 7); ctx.fill()
+
+    def brow(cx, cy, ang, ln=22):
+        ctx.set_line_width(6)
+        dx = math.cos(math.radians(ang)) * ln / 2
+        dy = math.sin(math.radians(ang)) * ln / 2
+        ctx.move_to(cx - dx, cy - dy); ctx.line_to(cx + dx, cy + dy); ctx.stroke()
+
+    my = r * 0.42
+    mo = abs(math.sin(t * 14)) if talk else 0
+    if expr in ("neutral", "sleepy", "think"):
+        eye(-ex, ey, closed=(expr == "sleepy")); eye(ex, ey, closed=(expr == "sleepy"))
+        if expr == "think": brow(-ex, ey - 22, -14); brow(ex, ey - 26, 10)
+        if talk:
+            ctx.arc(0, my, 6 + 8 * mo, 0, 7); ctx.fill()
+        else:
+            ctx.move_to(-14, my); ctx.line_to(14, my); ctx.stroke()
+    elif expr == "happy":
+        eye(-ex, ey, closed=True, arc="up"); eye(ex, ey, closed=True, arc="up")
+        ctx.arc(0, my - 8, 20 + 4 * mo, 0.15, math.pi - 0.15); ctx.stroke()
+    elif expr == "smug":
+        eye(-ex, ey, closed=True, arc="up"); eye(ex, ey, closed=True, arc="up")
+        brow(-ex, ey - 22, 10); brow(ex, ey - 22, -10)
+        ctx.move_to(-14, my); ctx.curve_to(0, my + 10, 14, my + 6, 22, my - 8); ctx.stroke()
+    elif expr == "laugh":
+        eye(-ex, ey - 2, closed=True, arc="up"); eye(ex, ey - 2, closed=True, arc="up")
+        o = 18 + 8 * abs(math.sin(t * 16))
+        ctx.move_to(-22, my - 10); ctx.curve_to(-18, my + o + 14, 18, my + o + 14, 22, my - 10); ctx.close_path()
+        ctx.set_source_rgba(0.55, 0.08, 0.1, 1); ctx.fill_preserve(); ctx.set_source_rgba(*ink); ctx.stroke()
+        ctx.set_source_rgba(0.3, 0.7, 1, 0.9)
+        for s in (-1, 1):
+            ctx.arc(s * (ex + 20), ey + 8 + 4 * math.sin(t * 9), 6, 0, 7); ctx.fill()
+    elif expr in ("sad", "cry"):
+        eye(-ex, ey + 2); eye(ex, ey + 2)
+        brow(-ex, ey - 20, 22); brow(ex, ey - 20, -22)
+        ctx.arc(0, my + 18, 18, math.pi * 1.1, math.pi * 1.9); ctx.stroke()
+        if expr == "cry":
+            ctx.set_source_rgba(0.35, 0.75, 1, 0.95)
+            for s in (-1, 1):
+                for i in range(2):
+                    k = (t * 1.6 + i * 0.5 + (0.2 if s > 0 else 0)) % 1
+                    ctx.arc(s * ex + s * 4, ey + 14 + k * 70, 7 * (1 - 0.4 * k), 0, 7); ctx.fill()
+    elif expr == "shock":
+        eye(-ex, ey, big=True); eye(ex, ey, big=True)
+        brow(-ex, ey - 30, -18); brow(ex, ey - 30, 18)
+        ctx.set_source_rgba(0.2, 0.05, 0.06, 1)
+        ctx.arc(0, my + 8, 13, 0, 7); ctx.fill_preserve(); ctx.set_source_rgba(*ink); ctx.stroke()
+    elif expr == "angry":
+        eye(-ex, ey); eye(ex, ey)
+        brow(-ex, ey - 16, 26, 28); brow(ex, ey - 16, -26, 28)
+        if talk:
+            ctx.arc(0, my + 6, 10 + 8 * mo, 0, 7); ctx.fill()
+        else:
+            ctx.arc(0, my + 14, 16, math.pi * 1.15, math.pi * 1.85); ctx.stroke()
+        ctx.set_source_rgba(1, 0.2, 0.1, 0.25); ctx.arc(0, 0, r - 3, 0, 7); ctx.fill()
+    elif expr == "sweat":
+        eye(-ex, ey, big=True); eye(ex, ey, big=True)
+        brow(-ex, ey - 28, 18); brow(ex, ey - 28, -18)
+        ctx.set_source_rgba(*ink)
+        ctx.move_to(-16, my + 8); ctx.curve_to(-6, my, 4, my + 14, 16, my + 4); ctx.stroke()
+        ctx.set_source_rgba(0.35, 0.75, 1, 0.95)
+        for i in range(3):
+            k = (t * 1.3 + i / 3) % 1
+            sx = r * (0.55 if i % 2 else -0.6) + i * 3
+            sy = -r * 0.7 + k * r * 1.3
+            ctx.move_to(sx, sy - 11); ctx.curve_to(sx + 8, sy, sx + 7, sy + 8, sx, sy + 8)
+            ctx.curve_to(sx - 7, sy + 8, sx - 8, sy, sx, sy - 11); ctx.fill()
+    ctx.restore()
+
+
+def draw_character(ctx, x, ground_y, scale, pose, expr="neutral", t=0.0, facing=1,
+                   talking=False, color=(0.05, 0.05, 0.07, 1), accessory=None, fill=(1, 1, 1, 1)):
+    """Draw one stickman with feet near ground_y."""
+    # shadow
+    ctx.save()
+    ctx.translate(x, ground_y)
+    ctx.scale(scale * facing, scale)
+    ctx.save()
+    ctx.scale(1, 0.22)
+    ctx.set_source_rgba(0, 0, 0, 0.28)
+    ctx.arc(0, 0, 70, 0, 7)
+    ctx.fill()
+    ctx.restore()
+
+    sit = pose.get("sit")
+    leg_len = THIGH + SHIN
+    hip_y = -(SHIN + 6) if sit else -leg_len
+    bob = math.sin(t * 2.4) * 2.5
+    hip = (0, hip_y + bob)
+    tl = pose["torso"]
+    neck = _pt(hip[0], hip[1], 180 + tl, TORSO)  # up is angle 180 in down-based frame
+    sh = _pt(neck[0], neck[1], 180 + tl, -6)
+
+    def limb(root, a, ln1, ln2, w=LW):
+        p1 = _pt(root[0], root[1], a[0], ln1)
+        p2 = _pt(p1[0], p1[1], a[1] + a[0], ln2)
+        _line(ctx, [root, p1, p2], color, w)
+        return p2
+
+    if sit:  # stool
+        ctx.set_source_rgba(0.35, 0.22, 0.12, 1); ctx.set_line_width(10)
+        ctx.move_to(-45, hip_y + 12); ctx.line_to(45, hip_y + 12); ctx.stroke()
+        ctx.set_line_width(8)
+        for dx in (-38, 38):
+            ctx.move_to(dx, hip_y + 12); ctx.line_to(dx, 0); ctx.stroke()
+    # back limbs first
+    limb(hip, pose["rl"], THIGH, SHIN)
+    limb(sh, pose["ra"], UARM, FARM)
+    _line(ctx, [hip, neck], color, LW + 1)
+    limb(hip, pose["ll"], THIGH, SHIN)
+    limb(sh, pose["la"], UARM, FARM)
+    # feet
+    for leg in (pose["ll"], pose["rl"]):
+        p1 = _pt(hip[0], hip[1], leg[0], THIGH)
+        p2 = _pt(p1[0], p1[1], leg[1] + leg[0], SHIN)
+        _line(ctx, [p2, (p2[0] + 16, p2[1] + 2)], color, LW)
+    # head
+    hx, hy = _pt(neck[0], neck[1], 180 + tl + pose["head"], HEAD_R + 4)
+    ctx.arc(hx, hy, HEAD_R, 0, 7)
+    ctx.set_source_rgba(*fill)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*color)
+    ctx.set_line_width(LW - 1)
+    ctx.stroke()
+    # soft shade
+    ctx.save()
+    ctx.arc(hx, hy, HEAD_R - 3, 0, 7); ctx.clip()
+    ctx.set_source_rgba(0.5, 0.45, 0.4, 0.16)
+    ctx.arc(hx - 18, hy + 20, HEAD_R + 6, 0, 7); ctx.arc_negative(hx + 8, hy + 8, HEAD_R + 6, 0, -7); ctx.fill()
+    ctx.restore()
+    draw_face(ctx, hx, hy, HEAD_R, expr, talking, t, pose["head"] + tl)
+    if accessory:
+        ACCESSORIES.get(accessory, lambda *a: None)(ctx, hx, hy, HEAD_R, sh, hip)
+    ctx.restore()
+
+
+def _tie(ctx, hx, hy, r, sh, hip):
+    ctx.set_source_rgba(0.75, 0.1, 0.12, 1)
+    ctx.move_to(sh[0] - 7, sh[1] + 4); ctx.line_to(sh[0] + 7, sh[1] + 4)
+    ctx.line_to(sh[0] + 4, sh[1] + 60); ctx.line_to(sh[0], sh[1] + 72); ctx.line_to(sh[0] - 4, sh[1] + 60); ctx.fill()
+
+
+def _cap(ctx, hx, hy, r, sh, hip):
+    ctx.set_source_rgba(0.15, 0.35, 0.8, 1)
+    ctx.arc(hx, hy - 6, r + 2, math.pi, 2 * math.pi); ctx.close_path(); ctx.fill()
+    ctx.rectangle(hx - 4, hy - 12, r + 30, 9); ctx.fill()
+
+
+def _glasses(ctx, hx, hy, r, sh, hip):
+    ctx.set_source_rgba(0.05, 0.05, 0.07, 1); ctx.set_line_width(4)
+    for s in (-1, 1):
+        ctx.arc(hx + s * r * 0.38, hy - r * 0.1, 15, 0, 7); ctx.stroke()
+    ctx.move_to(hx - 8, hy - r * 0.1); ctx.line_to(hx + 8, hy - r * 0.1); ctx.stroke()
+
+
+def _hair(ctx, hx, hy, r, sh, hip):
+    ctx.set_source_rgba(0.1, 0.07, 0.05, 1)
+    ctx.arc(hx, hy, r + 3, math.pi * 1.08, math.pi * 1.92); ctx.arc_negative(hx, hy - 14, r - 2, math.pi * 1.9, math.pi * 1.1); ctx.fill()
+
+
+ACCESSORIES = {"tie": _tie, "cap": _cap, "glasses": _glasses, "hair": _hair}
