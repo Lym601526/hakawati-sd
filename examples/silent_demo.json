@@ -1,0 +1,10 @@
+{
+  "scene": "garden", "music": "calm", "captions": false,
+  "actors": {"kid": {"x": 0.2, "accessory": "cap"}, "friend": {"x": 0.85, "face": -1, "accessory": "glasses"}},
+  "beats": [
+    {"dur": 1.5, "actors": {"kid": {"pose": "stand", "expr": "happy"}, "friend": {"pose": "stand", "expr": "neutral"}}},
+    {"dur": 2.0, "actors": {"kid": {"pose": "stand", "x": 0.6, "expr": "happy"}}, "sfx": ["whoosh"]},
+    {"dur": 1.6, "actors": {"kid": {"pose": "shock", "expr": "shock"}, "friend": {"pose": "cheer", "expr": "laugh"}}, "fx": "exclaim", "sfx": ["gasp", "pop"], "shake": 0.6},
+    {"dur": 2.0, "actors": {"kid": {"pose": "cheer", "expr": "happy"}}, "fx": ["sparkle", "hearts"], "sfx": ["tada"]}
+  ]
+}
