@@ -62,6 +62,17 @@ def _line(ctx, pts, color, w):
     ctx.stroke()
 
 
+def _talk_mouth(ctx, cx, cy, mo, ink):
+    """Open mouth for lip sync: height follows openness mo (0..1)."""
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(1, (3 + 12 * mo) / 14)
+    ctx.arc(0, 0, 13 + 3 * mo, 0, 7)
+    ctx.restore()
+    ctx.set_source_rgba(0.42, 0.06, 0.08, 1); ctx.fill_preserve()
+    ctx.set_source_rgba(*ink); ctx.set_line_width(4); ctx.stroke()
+
+
 def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
     ctx.save()
     ctx.translate(hx, hy)
@@ -93,7 +104,11 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
         ctx.move_to(cx - dx, cy - dy); ctx.line_to(cx + dx, cy + dy); ctx.stroke()
 
     my = r * 0.42
-    mo = abs(math.sin(t * 14)) if talk else 0
+    # talk: False/None = closed, True = generic flap, float = real lip-sync openness 0..1
+    if isinstance(talk, float):
+        mo = max(0.0, min(1.0, talk)); talk = mo > 0.06
+    else:
+        mo = abs(math.sin(t * 14)) if talk else 0
     if expr in ("neutral", "sleepy", "think"):
         eye(-ex, ey, closed=(expr == "sleepy")); eye(ex, ey, closed=(expr == "sleepy"))
         if expr == "think": brow(-ex, ey - 22, -14); brow(ex, ey - 26, 10)
@@ -103,11 +118,14 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
             ctx.move_to(-14, my); ctx.line_to(14, my); ctx.stroke()
     elif expr == "happy":
         eye(-ex, ey, closed=True, arc="up"); eye(ex, ey, closed=True, arc="up")
-        ctx.arc(0, my - 8, 20 + 4 * mo, 0.15, math.pi - 0.15); ctx.stroke()
+        if talk: _talk_mouth(ctx, 0, my, mo, ink)
+        else: ctx.arc(0, my - 8, 20, 0.15, math.pi - 0.15); ctx.stroke()
     elif expr == "smug":
         eye(-ex, ey, closed=True, arc="up"); eye(ex, ey, closed=True, arc="up")
         brow(-ex, ey - 22, 10); brow(ex, ey - 22, -10)
-        ctx.move_to(-14, my); ctx.curve_to(0, my + 10, 14, my + 6, 22, my - 8); ctx.stroke()
+        if talk: _talk_mouth(ctx, 4, my, mo, ink)
+        else:
+            ctx.move_to(-14, my); ctx.curve_to(0, my + 10, 14, my + 6, 22, my - 8); ctx.stroke()
     elif expr == "laugh":
         eye(-ex, ey - 2, closed=True, arc="up"); eye(ex, ey - 2, closed=True, arc="up")
         o = 18 + 8 * abs(math.sin(t * 16))
@@ -119,7 +137,8 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
     elif expr in ("sad", "cry"):
         eye(-ex, ey + 2); eye(ex, ey + 2)
         brow(-ex, ey - 20, 22); brow(ex, ey - 20, -22)
-        ctx.arc(0, my + 18, 18, math.pi * 1.1, math.pi * 1.9); ctx.stroke()
+        if talk: _talk_mouth(ctx, 0, my + 12, mo, ink)
+        else: ctx.arc(0, my + 18, 18, math.pi * 1.1, math.pi * 1.9); ctx.stroke()
         if expr == "cry":
             ctx.set_source_rgba(0.35, 0.75, 1, 0.95)
             for s in (-1, 1):
@@ -130,7 +149,8 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
         eye(-ex, ey, big=True); eye(ex, ey, big=True)
         brow(-ex, ey - 30, -18); brow(ex, ey - 30, 18)
         ctx.set_source_rgba(0.2, 0.05, 0.06, 1)
-        ctx.arc(0, my + 8, 13, 0, 7); ctx.fill_preserve(); ctx.set_source_rgba(*ink); ctx.stroke()
+        if talk: _talk_mouth(ctx, 0, my + 6, max(mo, 0.35), ink)
+        else: ctx.arc(0, my + 8, 13, 0, 7); ctx.fill_preserve(); ctx.set_source_rgba(*ink); ctx.stroke()
     elif expr == "angry":
         eye(-ex, ey); eye(ex, ey)
         brow(-ex, ey - 16, 26, 28); brow(ex, ey - 16, -26, 28)
@@ -143,7 +163,9 @@ def draw_face(ctx, hx, hy, r, expr, talk, t, tilt):
         eye(-ex, ey, big=True); eye(ex, ey, big=True)
         brow(-ex, ey - 28, 18); brow(ex, ey - 28, -18)
         ctx.set_source_rgba(*ink)
-        ctx.move_to(-16, my + 8); ctx.curve_to(-6, my, 4, my + 14, 16, my + 4); ctx.stroke()
+        if talk: _talk_mouth(ctx, 0, my + 6, mo, ink)
+        else:
+            ctx.move_to(-16, my + 8); ctx.curve_to(-6, my, 4, my + 14, 16, my + 4); ctx.stroke()
         ctx.set_source_rgba(0.35, 0.75, 1, 0.95)
         for i in range(3):
             k = (t * 1.3 + i / 3) % 1
