@@ -28,7 +28,7 @@ def _font(size, text):
 
 
 def caption_image(text, W, H):
-    S = W / 720
+    S = W / 720 if H >= W else H / 1280 * 1.45
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     size = int(54 * S)
@@ -69,7 +69,7 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
     W, H = story.get("size", [720, 1280])
     FPS = story.get("fps", 30)
     if preview: W, H, FPS = W // 2 // 2 * 2, H // 2 // 2 * 2, 15
-    S = W / 720
+    S = W / 720 if H >= W else H / 1280 * 1.45   # landscape (16:9): scale by height
     voice = voice_override or story.get("voice", "ar-EG-ShakirNeural")
     voices = story.get("voices", {})
     work = workdir or tempfile.mkdtemp(prefix="hakawati_")
@@ -77,6 +77,10 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
 
     # ---------- timeline ----------
     beats, t0 = story["beats"], 0.0
+    _cur = story.get("scene", "office")   # a scene switch stays until the next switch
+    for _b in beats:
+        if _b.get("scene"): _cur = _b["scene"]
+        else: _b["scene"] = _cur
     tl = []
     for i, b in enumerate(beats):
         dur = float(b.get("dur", 2.0))
@@ -236,6 +240,7 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
         # title card / caption overlay (not affected by camera)
         if story.get("captions", True) and b.get("say"):
             if idx not in caps:
+                caps.clear()   # keep only the current caption: long episodes stay in constant memory
                 ci = caption_image(b.get("caption", b["say"]), W, H)
                 caps[idx] = _to_surface(np.asarray(ci))
             ctx.set_source_surface(caps[idx][0], 0, 0); ctx.paint()
