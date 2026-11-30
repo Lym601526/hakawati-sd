@@ -1,0 +1,83 @@
+# حكواتي Hakawati SD
+
+Free stickman story-video generator. Write a short JSON script, get a vertical (720x1280, 30 fps) MP4 with animated stickman actors, painted-style backgrounds, expressive faces, effects, sound effects, a voice-over and burned-in captions (Arabic and Latin).
+
+No paid APIs, no accounts, no GPU. Everything is drawn by code (pycairo + Pillow), encoded with ffmpeg (H.264 Baseline, yuv420p, so it plays everywhere, including YouTube Shorts and WhatsApp), and the voice uses the free Edge neural voices through `edge-tts` (many Arabic voices, including Egyptian and Saudi).
+
+
+## Install
+
+Needs Python 3.9+, ffmpeg, and the cairo system library.
+
+```bash
+# Ubuntu / Debian / Colab
+sudo apt-get install -y ffmpeg libcairo2-dev pkg-config fonts-noto-core fonts-dejavu-core
+pip install -r requirements.txt
+```
+
+## Use
+
+```bash
+python -m hakawati render examples/office_comedy.json -o story.mp4
+python -m hakawati render examples/office_comedy.json -o quick.mp4 --preview   # half size, 15 fps
+python -m hakawati render examples/silent_demo.json -o demo.mp4 --no-tts       # no internet needed
+python -m hakawati list                                                         # all poses, faces, scenes, fx, sfx
+```
+
+## Script format
+
+```json
+{
+  "scene": "office",
+  "voice": "ar-EG-ShakirNeural",
+  "voices": {"boss": "ar-SA-HamedNeural"},
+  "music": "calm",
+  "actors": {
+    "boss": {"x": 0.72, "face": -1, "accessory": "tie", "scale": 1.05},
+    "ali":  {"x": 0.25, "accessory": "hair"}
+  },
+  "beats": [
+    {"say": "Hello!", "who": "ali",
+     "actors": {"ali": {"pose": "talk", "expr": "happy", "x": 0.45}},
+     "camera": {"zoom": 1.3, "x": 0.4, "y": 0.55},
+     "fx": "sparkle", "sfx": ["pop"], "shake": 0.4}
+  ]
+}
+```
+
+A story is a list of **beats**. Each beat lasts `dur` seconds, or as long as the spoken line when `say` is set. In a beat you only list what changes.
+
+| Beat key | Meaning |
+|---|---|
+| `say`, `who` | voice-over line and the speaking actor (mouth moves, caption shown) |
+| `caption` | caption text if different from `say` |
+| `actors` | per actor: `pose`, `expr`, `x` (0..1 across the screen), `face` (1 right, -1 left), `dy` |
+| `camera` | `zoom`, `x`, `y` (focus point, 0..1), eased over `cam_time` seconds |
+| `fx` | one effect or a list: coins, rain, exclaim, question, hearts, anger, sparkle, zzz, flash, speedlines |
+| `sfx` | list of sound names, or `[name, offset_seconds]` pairs |
+| `shake` | screen shake strength, fades out |
+| `move` | seconds to transition into the new poses (default 0.5); moving in `x` makes the actor walk |
+| `scene` | switch background mid-story |
+| `audio` | path to your own audio file instead of TTS |
+| `rate`, `pitch`, `pad` | TTS speed/pitch and trailing pause |
+
+Top level: `size`, `fps`, `scene`, `voice`, `voices`, `actors`, `music` (`calm` or `tense`), `captions`, `seed`, `char_scale`, `ground`, `fade`, `tail`.
+
+**Poses:** stand, talk, point, shock, cheer, sad, cry, angry, laugh, think, shrug, sit, run, fall.
+**Faces:** neutral, happy, laugh, sad, cry, shock, angry, sweat, smug, think, sleepy.
+**Scenes:** office, garden, street, room. **Accessories:** tie, cap, glasses, hair.
+**Sound effects:** pop, whoosh, boing, coin, thud, ding, gasp, sad, fail, tada, laugh, knock.
+
+## Honest limits
+
+- This is a procedural 2D rig, not an AI video model. Motion is clean and readable (walking, posing, expressions, squash, shake, camera moves) but it is not photoreal or hand-painted animation.
+- The free voice service needs internet and can be flaky; the tool retries. Use `--no-tts` for fully offline silent renders.
+- Backgrounds are generated in code. Add your own by extending `hakawati/scenes.py`.
+
+## Extend
+
+- New background: add a function to `SCENES` in `hakawati/scenes.py`.
+- New pose: add an entry to `POSES` in `hakawati/rig.py` (angles in degrees from hanging-down).
+- New effect: add a branch in `hakawati/fx.py`.
+
+MIT licensed. Contributions welcome.
