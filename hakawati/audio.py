@@ -62,6 +62,32 @@ def sfx(name):
 SFX_NAMES = ["pop", "whoosh", "boing", "coin", "thud", "ding", "gasp", "sad", "fail", "tada", "laugh", "knock"]
 
 
+def gemini_tts(text, voice, path, style=""):
+    """Natural AI voice via Google Gemini TTS (free tier key from aistudio.google.com).
+    The key is read from the GEMINI_API_KEY environment variable. Writes a 24 kHz mono wav."""
+    import base64, json, time, urllib.request, urllib.error
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key: raise RuntimeError("GEMINI_API_KEY is not set (free key: https://aistudio.google.com/apikey)")
+    model = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    prompt = (style + ": " if style else "") + text
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}).encode()
+    last = None
+    for i in range(4):
+        try:
+            req = urllib.request.Request(url, body, {"Content-Type": "application/json", "x-goog-api-key": key})
+            with urllib.request.urlopen(req, timeout=120) as r: d = json.load(r)
+            pcm = base64.b64decode(d["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+            with wave.open(path, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+            return path
+        except Exception as e:
+            last = e; time.sleep(2 + 3 * i)
+    raise RuntimeError(f"Gemini TTS failed: {last}")
+
+
 def tts(text, voice, path, rate="+0%", pitch="+0Hz"):
     import edge_tts
     import time
