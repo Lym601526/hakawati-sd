@@ -104,16 +104,21 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
     total = t0 + float(story.get("tail", 0.5))
 
     # ---------- audio mix ----------
-    track = np.zeros(int(total * audio.SR) + audio.SR)
+    n = int(total * audio.SR)
+    voice = np.zeros(n + audio.SR); bed = np.zeros(n + audio.SR)
     for e in tl:
-        if e["clip"] is not None: audio.place(track, e["clip"], e["t0"] + 0.1)
+        if e["clip"] is not None: audio.place(voice, e["clip"], e["t0"] + 0.1)
         for s in e["b"].get("sfx", []):
             name, off = (s, 0.0) if isinstance(s, str) else (s[0], s[1])
-            audio.place(track, audio.sfx(name) * 0.8, e["t0"] + off)
+            audio.place(bed, audio.sfx(name) * 0.8, e["t0"] + off)
     if story.get("music"):
-        track[:int(total * audio.SR)] += audio.music_bed(total, story["music"])
-    track = np.tanh(track * 1.1)
-    wav = os.path.join(work, "mix.wav"); audio.write_wav(wav, track[:int(total * audio.SR)])
+        bed[:n] += audio.music_bed(total, story["music"])
+    # duck music and effects under the voice so speech stays clear, no clipping
+    duck = audio.duck_curve(voice[:n])
+    bed[:n] *= duck
+    track = voice[:n] * 1.0 + bed[:n] * 0.55
+    audio.write_wav(os.path.join(work, "mix.wav"), audio.limit(track))
+    wav = os.path.join(work, "mix.wav")
 
     # ---------- visuals ----------
     bgcache = {}
@@ -146,7 +151,7 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
          "-i", wav, "-c:v", "libx264", "-profile:v", "baseline", "-level", "3.1", "-pix_fmt", "yuv420p", "-preset", "medium",
-         "-crf", "18", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "160k", "-shortest", out_path],
+         "-crf", "18", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-shortest", out_path],
         stdin=subprocess.PIPE)
     n = int(total * FPS)
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
