@@ -1,17 +1,168 @@
 {
-  "title": "The Raise",
-  "scene": "office", "voice": "ar-EG-ShakirNeural", "music": "calm",
-  "actors": {
-    "boss": {"x": 0.72, "face": -1, "accessory": "tie", "scale": 1.05},
-    "ali": {"x": 0.25, "face": 1, "accessory": "hair"}
+ "title": "The Raise",
+ "scene": "office",
+ "voice": "ar-EG-ShakirNeural",
+ "music": "calm",
+ "actors": {
+  "boss": {
+   "x": 0.72,
+   "face": -1,
+   "accessory": "tie",
+   "scale": 1.05
   },
-  "beats": [
-    {"dur": 1.6, "camera": {"zoom": 1.0}, "actors": {"ali": {"pose": "stand", "expr": "neutral"}, "boss": {"pose": "sit", "expr": "neutral", "x": 0.78}}, "sfx": ["knock"]},
-    {"say": "يا أستاذ، عايز أطلب زيادة في المرتب.", "who": "ali", "actors": {"ali": {"pose": "talk", "expr": "sweat", "x": 0.45}}, "camera": {"zoom": 1.25, "x": 0.4, "y": 0.55}},
-    {"say": "زيادة؟ ههههه، إنت بتهزر!", "who": "boss", "actors": {"boss": {"pose": "laugh", "expr": "laugh"}, "ali": {"pose": "sad", "expr": "sad"}}, "camera": {"zoom": 1.3, "x": 0.65, "y": 0.55}, "sfx": ["laugh"], "shake": 0.3},
-    {"say": "اشتغل شهر كمان وبعدين نشوف.", "who": "boss", "actors": {"boss": {"pose": "point", "expr": "smug"}}, "fx": "exclaim", "sfx": ["pop"]},
-    {"dur": 2.2, "actors": {"ali": {"pose": "cry", "expr": "cry", "x": 0.4}}, "camera": {"zoom": 1.4, "x": 0.4, "y": 0.6}, "sfx": ["sad"]},
-    {"say": "طيب... أنا استقلت.", "who": "ali", "actors": {"ali": {"pose": "angry", "expr": "angry"}, "boss": {"pose": "shock", "expr": "shock"}}, "fx": "anger", "shake": 1, "camera": {"zoom": 1.0, "x": 0.5, "y": 0.5}, "sfx": ["thud", "gasp"]},
-    {"dur": 2.4, "actors": {"ali": {"pose": "cheer", "expr": "happy", "x": 0.15}, "boss": {"pose": "cry", "expr": "cry"}}, "fx": "coins", "sfx": ["tada", "coin"]}
-  ]
+  "ali": {
+   "x": 0.25,
+   "face": 1,
+   "accessory": "hair"
+  }
+ },
+ "beats": [
+  {
+   "dur": 1.6,
+   "camera": {
+    "zoom": 1.0
+   },
+   "actors": {
+    "ali": {
+     "pose": "stand",
+     "expr": "neutral"
+    },
+    "boss": {
+     "pose": "sit",
+     "expr": "neutral",
+     "x": 0.78
+    }
+   },
+   "sfx": [
+    "knock"
+   ]
+  },
+  {
+   "say": "يا أستاذ، عايز أطلب زيادة في المرتب.",
+   "who": "ali",
+   "actors": {
+    "ali": {
+     "pose": "talk",
+     "expr": "sweat",
+     "x": 0.45
+    }
+   },
+   "camera": {
+    "zoom": 1.25,
+    "x": 0.4,
+    "y": 0.55
+   },
+   "rate": "+6%",
+   "pitch": "+5Hz"
+  },
+  {
+   "say": "زيادة؟ ههههه، إنت بتهزر!",
+   "who": "boss",
+   "actors": {
+    "boss": {
+     "pose": "laugh",
+     "expr": "laugh"
+    },
+    "ali": {
+     "pose": "sad",
+     "expr": "sad"
+    }
+   },
+   "camera": {
+    "zoom": 1.3,
+    "x": 0.65,
+    "y": 0.55
+   },
+   "sfx": [
+    "laugh"
+   ],
+   "shake": 0.3,
+   "rate": "+8%",
+   "pitch": "-6Hz"
+  },
+  {
+   "say": "اشتغل شهر كمان وبعدين نشوف.",
+   "who": "boss",
+   "actors": {
+    "boss": {
+     "pose": "point",
+     "expr": "smug"
+    }
+   },
+   "fx": "exclaim",
+   "sfx": [
+    "pop"
+   ],
+   "rate": "-6%",
+   "pitch": "-8Hz"
+  },
+  {
+   "dur": 2.2,
+   "actors": {
+    "ali": {
+     "pose": "cry",
+     "expr": "cry",
+     "x": 0.4
+    }
+   },
+   "camera": {
+    "zoom": 1.4,
+    "x": 0.4,
+    "y": 0.6
+   },
+   "sfx": [
+    "sad"
+   ]
+  },
+  {
+   "say": "طيب... أنا استقلت.",
+   "who": "ali",
+   "actors": {
+    "ali": {
+     "pose": "angry",
+     "expr": "angry"
+    },
+    "boss": {
+     "pose": "shock",
+     "expr": "shock"
+    }
+   },
+   "fx": "anger",
+   "shake": 1,
+   "camera": {
+    "zoom": 1.0,
+    "x": 0.5,
+    "y": 0.5
+   },
+   "sfx": [
+    "thud",
+    "gasp"
+   ],
+   "rate": "+10%",
+   "pitch": "+6Hz"
+  },
+  {
+   "dur": 2.4,
+   "actors": {
+    "ali": {
+     "pose": "cheer",
+     "expr": "happy",
+     "x": 0.15
+    },
+    "boss": {
+     "pose": "cry",
+     "expr": "cry"
+    }
+   },
+   "fx": "coins",
+   "sfx": [
+    "tada",
+    "coin"
+   ]
+  }
+ ],
+ "voices": {
+  "ali": "ar-EG-ShakirNeural",
+  "boss": "ar-SA-HamedNeural"
+ }
 }
