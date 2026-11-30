@@ -79,11 +79,27 @@ def tts(text, voice, path, rate="+0%", pitch="+0Hz"):
     raise RuntimeError(f"edge-tts failed after retries: {last}")
 
 
-VOICE_FX = ("highpass=f=70,"
-            "equalizer=f=180:t=q:w=1:g=2.5,equalizer=f=3200:t=q:w=1.2:g=1.8,"
-            "acompressor=threshold=-21dB:ratio=3:attack=8:release=120:makeup=3,"
-            "aecho=0.85:0.9:38|71:0.16|0.08,"
-            "loudnorm=I=-16:TP=-1.5:LRA=7")
+VOICE_FX = ("highpass=f=90,"
+            "equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3000:t=q:w=1:g=2.5,"
+            "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=150:makeup=2,"
+            "loudnorm=I=-16:TP=-2:LRA=7")
+
+
+def duck_curve(voice, hop=441, depth=0.3):
+    """Gain for music/effects: lowered while the voice speaks, smooth edges."""
+    m = len(voice) // hop
+    if m == 0: return np.ones(len(voice))
+    e = np.abs(voice[:m * hop]).reshape(m, hop).max(axis=1)
+    g = np.where(e > 0.02, depth, 1.0)
+    k = np.ones(9) / 9
+    g = np.convolve(np.pad(g, 4, mode="edge"), k, mode="valid")
+    return np.interp(np.arange(len(voice)), np.arange(m) * hop + hop / 2, g)
+
+
+def limit(x, ceil=0.89):
+    """Peak-safe: scale down if needed, never clip or soft-distort."""
+    pk = np.max(np.abs(x)) if len(x) else 0
+    return x * (ceil / pk) if pk > ceil else x
 
 
 def polish(src, dst):
@@ -141,5 +157,5 @@ def music_bed(total, mood="calm"):
 def write_wav(path, x):
     x = np.clip(x, -1, 1)
     with wave.open(path, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((x * 32767).astype("<i2").tobytes())
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(np.repeat((x * 32767).astype("<i2"), 2).tobytes())
