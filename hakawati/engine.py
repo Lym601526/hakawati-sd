@@ -81,7 +81,13 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
     for i, b in enumerate(beats):
         dur = float(b.get("dur", 2.0))
         clip = None
-        if b.get("say") and not no_tts:
+        if b.get("audio"):
+            # your own recording or any natural-voice file (wav/mp3/ogg/m4a): used as is, lip sync follows it
+            clip = audio.load_audio(os.path.join(base, b["audio"]))
+            pk = float(np.max(np.abs(clip))) if len(clip) else 0
+            if pk > 0: clip = clip * (0.85 / pk)
+            dur = max(dur, len(clip) / audio.SR + float(b.get("pad", 0.35)))
+        elif b.get("say") and not no_tts:
             sp = b.get("who") or ""
             v = voices.get(sp, voice)
             key = hashlib.md5((b["say"] + v + b.get("rate", "")).encode()).hexdigest()[:12]
@@ -95,10 +101,7 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
                 p = pw
             clip = audio.load_audio(p)
             dur = max(dur, len(clip) / audio.SR + float(b.get("pad", 0.35)))
-        elif b.get("audio"):
-            clip = audio.load_audio(os.path.join(base, b["audio"]))
-            dur = max(dur, len(clip) / audio.SR + 0.2)
-        env = audio.mouth_envelope(clip, FPS)[0] if (clip is not None and b.get('say')) else None
+        env = audio.mouth_envelope(clip, FPS)[0] if (clip is not None and (b.get('say') or b.get('audio'))) else None
         tl.append(dict(b=b, t0=t0, t1=t0 + dur, clip=clip, env=env))
         t0 += dur
     total = t0 + float(story.get("tail", 0.5))
@@ -198,7 +201,7 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
                 pose["torso"] = 6
             # squash on pose change
             sq = 1 + 0.07 * math.exp(-lt * 7) * math.sin(lt * 26) if lt < 0.8 else 1
-            talking = bool(b.get("say")) and (b.get("who") == name) and lt < (e["t1"] - e["t0"] - 0.3)
+            talking = bool(b.get("say") or b.get("audio")) and (b.get("who") == name) and lt < (e["t1"] - e["t0"] - 0.3)
             if talking and e.get("env") is not None:
                 fi = int((lt - 0.1) * FPS)
                 talking = float(e["env"][fi]) if 0 <= fi < len(e["env"]) else 0.0
