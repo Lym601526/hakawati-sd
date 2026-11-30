@@ -70,6 +70,7 @@ Top level: `size`, `fps`, `scene`, `voice`, `voices`, `actors`, `music` (`calm` 
 
 ## Changelog
 
+- **0.2.3**: per-line external audio: `"audio": "file.wav"` in a beat uses your own or any natural-voice recording as is, the mouth follows it, `say` is the caption. See `examples/lost_phone.json` (put your recordings in `examples/phone/line1.wav` ... `line5.wav`).
 - **0.2.2**: clearer voice. Removed the echo and low-mid boost that muddied speech, music and effects now duck under the voice, no soft clipping (peak-safe limiter instead), true stereo output (both ears), AAC 192k.
 - **0.2.1**: all example voices are Egyptian Arabic (the cleanest Edge voices; the boss uses a lower pitch, the second voice is `ar-EG-SalmaNeural`), Arabic captions reviewed.
 - **0.2.0**: real lip sync (mouth follows the loudness of each spoken line), polished voice (warm EQ, light compression, small room), per-actor voices and per-beat `rate`/`pitch` in the example, faster long-video audio mixing.
