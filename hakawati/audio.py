@@ -1,0 +1,119 @@
+"""Free audio: edge-tts voices (optional, needs internet), synthesized SFX, mixing."""
+import asyncio, os, subprocess, wave
+import numpy as np
+
+SR = 44100
+
+
+def _env(n, a=0.005, r=0.1):
+    e = np.ones(n)
+    na, nr = int(a * SR), int(r * SR)
+    e[:na] = np.linspace(0, 1, na)
+    e[-nr:] *= np.linspace(1, 0, nr)
+    return e
+
+
+def _t(d): return np.arange(int(d * SR)) / SR
+
+
+def sfx(name):
+    rng = np.random.default_rng(1)
+    if name == "pop":
+        t = _t(.14); return np.sin(2 * np.pi * (900 - 4500 * t) * t) * np.exp(-t * 30) * .9
+    if name == "whoosh":
+        t = _t(.5); n = rng.normal(0, 1, len(t)); k = np.hanning(len(t))
+        return np.convolve(n, np.ones(60) / 60, "same") * k * 1.8
+    if name == "boing":
+        t = _t(.5); return np.sin(2 * np.pi * (300 + 150 * np.sin(t * 40)) * t) * np.exp(-t * 6) * .7
+    if name == "coin":
+        t = _t(.35); return (np.sin(2 * np.pi * 1318 * t) + np.sin(2 * np.pi * 1760 * t) * (t > .08)) * np.exp(-t * 9) * .4
+    if name == "thud":
+        t = _t(.35); return np.sin(2 * np.pi * 60 * t) * np.exp(-t * 14) * 1.2 + rng.normal(0, .15, len(t)) * np.exp(-t * 40)
+    if name == "ding":
+        t = _t(.9); return np.sin(2 * np.pi * 1046 * t) * np.exp(-t * 4) * .6
+    if name == "gasp":
+        t = _t(.35); n = rng.normal(0, 1, len(t)); return np.convolve(n, np.ones(25) / 25, "same") * np.sin(np.pi * t / .35) ** 2 * 1.4
+    if name == "sad":
+        t = _t(1.2); f = 440 * np.exp(-t * .35); return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 1.5) * .5
+    if name == "fail":
+        out = []
+        for f, d in ((392, .25), (370, .25), (349, .25), (311, .7)):
+            t = _t(d); out.append(np.sign(np.sin(2 * np.pi * f * t * (1 + .01 * np.sin(t * 40)))) * .25 * _env(len(t), .01, .08))
+        return np.concatenate(out)
+    if name == "tada":
+        out = []
+        for f, d in ((523, .12), (659, .12), (784, .5)):
+            t = _t(d); out.append(np.sin(2 * np.pi * f * t) * _env(len(t), .005, .05) * .5)
+        return np.concatenate(out)
+    if name == "laugh":
+        parts = []
+        for i in range(5):
+            t = _t(.14); f = 520 - i * 25
+            parts.append(np.sin(2 * np.pi * f * t) * np.hanning(len(t)) * .4); parts.append(np.zeros(int(.08 * SR)))
+        return np.concatenate(parts)
+    if name == "knock":
+        parts = []
+        for i in range(3):
+            t = _t(.1); parts.append(np.sin(2 * np.pi * 180 * t) * np.exp(-t * 40)); parts.append(np.zeros(int(.12 * SR)))
+        return np.concatenate(parts)
+    raise ValueError(f"unknown sfx {name}; options: {', '.join(SFX_NAMES)}")
+
+
+SFX_NAMES = ["pop", "whoosh", "boing", "coin", "thud", "ding", "gasp", "sad", "fail", "tada", "laugh", "knock"]
+
+
+def tts(text, voice, path, rate="+0%", pitch="+0Hz"):
+    import edge_tts
+    import time
+    last = None
+    for attempt in range(6):
+        try:
+            async def go():
+                await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(path)
+            asyncio.run(go())
+            if os.path.getsize(path) > 0:
+                return
+        except Exception as e:  # the free endpoint is flaky; retry
+            last = e
+            time.sleep(1.0 + attempt)
+    raise RuntimeError(f"edge-tts failed after retries: {last}")
+
+
+def load_audio(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def duration(path):
+    return len(load_audio(path)) / SR
+
+
+def place(track, clip, at):
+    i = int(at * SR)
+    if i >= len(track): return
+    n = min(len(clip), len(track) - i)
+    track[i:i + n] += clip[:n]
+
+
+def music_bed(total, mood="calm"):
+    t = _t(total)
+    chords = {"calm": [(220, 277, 330), (196, 247, 294), (175, 220, 262), (196, 247, 294)],
+              "tense": [(110, 131, 165), (104, 123, 156)] * 2}[mood]
+    out = np.zeros(len(t))
+    seg = total / len(chords)
+    for i in range(len(t)):
+        pass
+    for k, ch in enumerate(chords * int(np.ceil(total / (seg * len(chords))))):
+        s, e = int(k * seg * SR), min(len(t), int((k + 1) * seg * SR))
+        if s >= len(t): break
+        tt = t[s:e]
+        for f in ch: out[s:e] += np.sin(2 * np.pi * f * tt) * .03 * _env(e - s, .5, .5)
+    return out
+
+
+def write_wav(path, x):
+    x = np.clip(x, -1, 1)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
