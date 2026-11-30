@@ -1,6 +1,6 @@
 [project]
 name = "hakawati"
-version = "0.2.3"
+version = "0.3.0"
 description = "Free, offline-first stickman story-video generator: JSON script in, MP4 out."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,3 +12,6 @@ hakawati = "hakawati.cli:main"
 
 [tool.setuptools]
 packages = ["hakawati"]
+
+[tool.setuptools.package-data]
+hakawati = ["web/*.html"]
