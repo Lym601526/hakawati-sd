@@ -1,6 +1,6 @@
 [project]
 name = "hakawati"
-version = "0.2.2"
+version = "0.2.3"
 description = "Free, offline-first stickman story-video generator: JSON script in, MP4 out."
 readme = "README.md"
 requires-python = ">=3.9"
