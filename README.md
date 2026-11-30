@@ -24,6 +24,18 @@ python -m hakawati render examples/silent_demo.json -o demo.mp4 --no-tts       #
 python -m hakawati list                                                         # all poses, faces, scenes, fx, sfx
 ```
 
+## Graphical interface (Arabic / English)
+
+```bash
+python -m hakawati gui        # opens http://127.0.0.1:8765
+```
+
+Pick a scene, add up to 4 characters (name, voice, look), write the story one line per row with a mood, or paste text like `Ali: Hello! | happy`. Optionally upload your own recording for any line, or paste a free Gemini key (aistudio.google.com/apikey, kept in memory only) to use natural AI voices. Press the big button, preview and download the MP4 (saved in `~/hakawati-videos`). Switch Arabic/English at the top.
+
+## Natural voices
+
+Edge voices are free but sound synthetic. For natural speech either give a beat your own recording, `"audio": "line1.wav"` (any wav/mp3/ogg/m4a, lip sync follows it, `say` becomes the caption), or set `export GEMINI_API_KEY=...` (free key) and use voices like `"voice": "gemini:Charon"` (also `Sadaltager`, `Alnilam`, `Kore`...). Optional `"style"` per beat steers delivery.
+
 ## Script format
 
 ```json
@@ -70,7 +82,7 @@ Top level: `size`, `fps`, `scene`, `voice`, `voices`, `actors`, `music` (`calm` 
 
 ## Changelog
 
-- **0.2.3**: per-line external audio: `"audio": "file.wav"` in a beat uses your own or any natural-voice recording as is, the mouth follows it, `say` is the caption. See `examples/lost_phone.json` (put your recordings in `examples/phone/line1.wav` ... `line5.wav`).
+- **0.3.0**: graphical interface (bilingual Arabic/English local web UI: `python -m hakawati gui`), natural AI voices through an optional free Gemini key (`GEMINI_API_KEY`, voice `gemini:Charon`), per-line external audio (`"audio": "file.wav"`, the mouth follows your recording), upload a recording per line in the UI.
 - **0.2.2**: clearer voice. Removed the echo and low-mid boost that muddied speech, music and effects now duck under the voice, no soft clipping (peak-safe limiter instead), true stereo output (both ears), AAC 192k.
 - **0.2.1**: all example voices are Egyptian Arabic (the cleanest Edge voices; the boss uses a lower pitch, the second voice is `ar-EG-SalmaNeural`), Arabic captions reviewed.
 - **0.2.0**: real lip sync (mouth follows the loudness of each spoken line), polished voice (warm EQ, light compression, small room), per-actor voices and per-beat `rate`/`pitch` in the example, faster long-video audio mixing.
