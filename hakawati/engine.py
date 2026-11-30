@@ -87,6 +87,16 @@ def build(story_path, out_path, voice_override=None, no_tts=False, preview=False
             pk = float(np.max(np.abs(clip))) if len(clip) else 0
             if pk > 0: clip = clip * (0.85 / pk)
             dur = max(dur, len(clip) / audio.SR + float(b.get("pad", 0.35)))
+        elif b.get("say") and not no_tts and voices.get(b.get("who") or "", voice).startswith("gemini:"):
+            v = voices.get(b.get("who") or "", voice)
+            key = hashlib.md5((b["say"] + v + b.get("style", "")).encode()).hexdigest()[:12]
+            p = os.path.join(work, f"gem_{key}.wav")
+            if not os.path.exists(p) or os.path.getsize(p) < 500:
+                audio.gemini_tts(b["say"], v.split(":", 1)[1], p, b.get("style", ""))
+            clip = audio.load_audio(p)
+            pk = float(np.max(np.abs(clip))) if len(clip) else 0
+            if pk > 0: clip = clip * (0.85 / pk)
+            dur = max(dur, len(clip) / audio.SR + float(b.get("pad", 0.35)))
         elif b.get("say") and not no_tts:
             sp = b.get("who") or ""
             v = voices.get(sp, voice)
